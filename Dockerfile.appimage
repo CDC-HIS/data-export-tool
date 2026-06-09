@@ -1,0 +1,55 @@
+FROM ubuntu:20.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV APPIMAGETOOL_VERSION=1.9.1
+
+# System dependencies for the build and for the target's bundled libs.
+# python3-tk is needed for tkinter support.
+# binutils is needed by cx_Freeze.
+# libgtk-3-0 is required by Tk at runtime.
+# patchelf + file are used by appimagetool.
+# fuse / libfuse2 / zsync / wget are used to fetch and run appimagetool.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    python3-pip \
+    python3-tk \
+    binutils \
+    libgtk-3-0 \
+    patchelf \
+    file \
+    fuse \
+    libfuse2 \
+    zsync \
+    wget \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Copy requirements first to leverage layer caching
+COPY requirements.txt .
+RUN pip3 install --upgrade pip
+RUN pip3 install -r requirements.txt
+
+# Copy project files
+COPY . .
+
+# Build the cx_Freeze distributable
+RUN python3 setup.py build
+
+# Assemble the AppDir from the cx_Freeze output
+RUN bash scripts/build_appdir.sh
+
+# Fetch appimagetool and extract it (we can't run an AppImage inside Docker
+# without FUSE, so we extract it and invoke AppRun directly).
+RUN wget -q -O appimagetool \
+        "https://github.com/AppImage/appimagetool/releases/download/${APPIMAGETOOL_VERSION}/appimagetool-x86_64.AppImage" \
+    && chmod +x appimagetool \
+    && ./appimagetool --appimage-extract \
+    && mv squashfs-root appimagetool-extracted
+
+# Build the final AppImage
+RUN ./appimagetool-extracted/AppRun AppDir ExportTool-1.0-x86_64.AppImage
+
+# Default to producing the AppImage (idempotent re-runs)
+CMD ["bash", "-c", "python3 setup.py build && bash scripts/build_appdir.sh && ./appimagetool-extracted/AppRun AppDir ExportTool-1.0-x86_64.AppImage"]

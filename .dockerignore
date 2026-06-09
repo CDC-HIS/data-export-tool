@@ -1,0 +1,13 @@
+.git
+.venv
+.idea
+dist
+build
+export_distributable
+__pycache__
+*.log
+*.AppImage
+AppDir
+appimagetool
+squashfs-root
+appimagetool-extracted
