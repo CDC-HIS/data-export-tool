@@ -92,8 +92,61 @@ DB_USER = db_properties.get('DB_USER', 'openmrs')
 DB_PASS = db_properties.get('DB_PASS', '')
 DB_NAME = db_properties.get('DB_NAME', 'analytics_db')
 
-# SQL queries mapping from config
+# SQL queries mapping from config.
+# Two physical layouts are supported for the Tx_Curr line lists:
+#   "current"  -> 10 follow-up flat tables (mamba_flat_encounter_follow_up_10 exists),
+#                 includes the new visitect columns on the AHD query.
+#   "legacy"   ->  9 follow-up flat tables, no visitect columns.
+# The version is auto-detected at runtime by probing for follow_up_10.
+# PMTCT queries are identical in both versions and live only in sql_queries/.
+SCHEMA_PROBE_TABLE = "mamba_flat_encounter_follow_up_10"
+QUERIES_PATH_CURRENT = "sql_queries"
+QUERIES_PATH_LEGACY = "sql_queries_legacy"
+SCHEMA_VERSION_CURRENT = "current"
+SCHEMA_VERSION_LEGACY = "legacy"
+
 QUERY_FILES = export_config.get("queries_path", {})
+
+
+def remap_queries_for_version(version):
+    """
+    Rewrite the configured query paths so non-PMTCT entries point at the
+    folder matching the detected schema version. PMTCT paths are left alone
+    because the same file is valid in both versions.
+    """
+    base = QUERIES_PATH_LEGACY if version == SCHEMA_VERSION_LEGACY else QUERIES_PATH_CURRENT
+    remapped = {}
+    for tag, path in QUERY_FILES.items():
+        if "PMTCT" in tag:
+            remapped[tag] = path
+        else:
+            remapped[tag] = path.replace(QUERIES_PATH_CURRENT + "/", base + "/", 1)
+    return remapped
+
+
+def detect_schema_version(cursor):
+    """
+    Probe the database for mamba_flat_encounter_follow_up_10.
+    Returns SCHEMA_VERSION_CURRENT if the table exists, else SCHEMA_VERSION_LEGACY.
+    """
+    try:
+        cursor.execute(
+            f"SELECT 1 FROM information_schema.tables "
+            f"WHERE table_schema = %s AND table_name = %s LIMIT 1",
+            (DB_NAME, SCHEMA_PROBE_TABLE),
+        )
+        found = cursor.fetchone() is not None
+        version = SCHEMA_VERSION_CURRENT if found else SCHEMA_VERSION_LEGACY
+        logging.info(f"Schema probe: {SCHEMA_PROBE_TABLE} {'present' if found else 'absent'} -> version='{version}'")
+        return version
+    except mysql.connector.Error as e:
+        logging.error(f"Schema version probe failed: {e}")
+        messagebox.showerror(
+            "Schema Detection Error",
+            f"Could not determine the follow-up flat table version:\n{e}\n"
+            f"Falling back to '{SCHEMA_VERSION_LEGACY}' queries.",
+        )
+        return SCHEMA_VERSION_LEGACY
 
 start_year = 2013
 end_year = 2022
@@ -238,6 +291,10 @@ def export_to_csv(queries_to_execute, gregorian_start_date, gregorian_end_date):
         cursor = conn.cursor()
         logging.info("Successfully connected to MySQL.")
 
+        schema_version = detect_schema_version(cursor)
+        queries_to_execute = remap_queries_for_version(schema_version)
+        logging.info(f"Using query paths: {queries_to_execute}")
+
         output_folder = 'exported_data'
 
         if not os.path.exists(output_folder):
@@ -278,8 +335,12 @@ def export_to_csv(queries_to_execute, gregorian_start_date, gregorian_end_date):
 
         hmiscode_sanitized = hmiscode_result[0][0].replace(" ", "").replace("_", "")
 
-        for idx, (query_name, query_content) in enumerate(queries_to_execute.items(), start=1):
-            logging.info(f"Processing query: {query_name}")
+        for idx, (query_name, query_path) in enumerate(queries_to_execute.items(), start=1):
+            logging.info(f"Processing query: {query_name} (path: {query_path})")
+            query_content = read_sql_file_content(query_path)
+            if query_content is None:
+                logging.error(f"Skipping '{query_name}': could not load {query_path}")
+                continue
             formatted_query = query_content.replace("REPORT_END_DATE", f"'{gregorian_end_date}'").replace(
                 "REPORT_START_DATE", f"'{gregorian_start_date}'")
 
@@ -374,17 +435,12 @@ def run_query():
     else:
         gregorian_start_date = to_gregorian(EthDate(21,month-1,year))
 
-    queries_to_execute = {}
-    for tag, path in QUERY_FILES.items():
-        query_content = read_sql_file_content(path)
-        if query_content:
-            queries_to_execute[tag] = query_content
-
-    if queries_to_execute:
-        export_to_csv(queries_to_execute, gregorian_start_date, gregorian_end_date)
-    else:
+    if not QUERY_FILES:
         messagebox.showerror("Error", "No valid queries found in export_config.json or SQL files are missing.")
         logging.error("No valid queries found or SQL files are missing.")
+        return
+
+    export_to_csv(QUERY_FILES, gregorian_start_date, gregorian_end_date)
 
 
 # --- UI Components Month ---

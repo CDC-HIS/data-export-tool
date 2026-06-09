@@ -4,7 +4,8 @@ import sys
 # Include additional files (e.g., config and SQL queries)
 include_files = [
     ("export_config.json", "export_config.json"),
-    ("sql_queries", "sql_queries")
+    ("sql_queries", "sql_queries"),
+    ("sql_queries_legacy", "sql_queries_legacy")
 ]
 
 # Dependencies required for your project

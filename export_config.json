@@ -13,6 +13,9 @@
     "PMTCT_Maternal_LineList": "sql_queries/PMTCT_Maternal_LineList.sql",
     "PMTCT_HEI_LineList": "sql_queries/PMTCT_HEI_LineList.sql"
   },
+  "_comments": {
+    "queries_path": "Non-PMTCT entries are remapped to sql_queries_legacy/ at runtime when the database is missing mamba_flat_encounter_follow_up_10. PMTCT entries are identical in both schemas and stay under sql_queries/."
+  },
   "db_properties": {
     "DB_HOST" : "localhost",
     "DB_USER" : "openmrs",
