@@ -9,7 +9,7 @@ Internet is only required **at build time** — the resulting AppImage runs
 fully offline on end-user machines.
 
 ```bash
-./build_appimage.sh
+./scripts/appimage_build.sh
 ```
 
 The output is a single file: `ExportTool-1.0-x86_64.AppImage`.
@@ -41,9 +41,9 @@ anything.
 
 The repo also keeps the original build scripts as fallbacks:
 
-- `./build_local.sh` — build the `export_distributable/` folder locally with cx_Freeze.
-- `./build_docker.sh` — build `export_distributable/` inside an Ubuntu 20.04 container.
-- `./build_executable.sh` — build a PyInstaller single-file executable (Windows-style; glibc tied to host).
+- `./scripts/legacy/build_local.sh` — build the `export_distributable/` folder locally with cx_Freeze.
+- `./scripts/legacy/build_docker.sh` — build `export_distributable/` inside an Ubuntu 20.04 container.
+- `./scripts/legacy/build_pyinstaller.sh` — build a PyInstaller single-file executable (Windows-style; glibc tied to host).
 
 ## Original cx_Freeze build (no Docker)
 

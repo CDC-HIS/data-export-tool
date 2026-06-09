@@ -1,11 +1,17 @@
 #!/bin/bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+cd "$PROJECT_ROOT"
 
 # Clean previous build
 rm -rf export_distributable
 
 # Build the Docker image
 echo "Building Docker image..."
-docker build -t export-tool-builder .
+docker build -f scripts/legacy/Dockerfile.cxfreeze -t export-tool-builder .
 
 # Run the container to build (no volume mounts needed)
 echo "Running build inside Docker container..."

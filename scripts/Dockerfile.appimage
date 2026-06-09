@@ -38,7 +38,7 @@ COPY . .
 RUN python3 setup.py build
 
 # Assemble the AppDir from the cx_Freeze output
-RUN bash scripts/build_appdir.sh
+RUN bash scripts/appimage_appdir.sh
 
 # Fetch appimagetool and extract it (we can't run an AppImage inside Docker
 # without FUSE, so we extract it and invoke AppRun directly).
@@ -52,4 +52,4 @@ RUN wget -q -O appimagetool \
 RUN ./appimagetool-extracted/AppRun AppDir ExportTool-1.0-x86_64.AppImage
 
 # Default to producing the AppImage (idempotent re-runs)
-CMD ["bash", "-c", "python3 setup.py build && bash scripts/build_appdir.sh && ./appimagetool-extracted/AppRun AppDir ExportTool-1.0-x86_64.AppImage"]
+CMD ["bash", "-c", "python3 setup.py build && bash scripts/appimage_appdir.sh && ./appimagetool-extracted/AppRun AppDir ExportTool-1.0-x86_64.AppImage"]
