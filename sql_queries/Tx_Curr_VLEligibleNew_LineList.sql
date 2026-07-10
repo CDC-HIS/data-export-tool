@@ -64,8 +64,8 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                        follow_up_date                                                                             AS FollowUpDate,
                                        ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                                 FROM FollowUp
-                                WHERE follow_up_date >= REPORT_START_DATE
-                                  and follow_up_date <= REPORT_END_DATE),
+                                WHERE follow_up_date >= %(report_start_date)s
+                                  and follow_up_date <= %(report_end_date)s),
 
      all_art_follow_ups as (select * from tmp_all_art_follow_ups where row_num = 1),
 
@@ -75,8 +75,8 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                  ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY viral_load_sent_date DESC, encounter_id DESC) AS row_num
                           FROM FollowUp
                           WHERE viral_load_sent_date is not null
-                            and viral_load_sent_date >= REPORT_START_DATE
-                            and viral_load_sent_date <= REPORT_END_DATE),
+                            and viral_load_sent_date >= %(report_start_date)s
+                            and viral_load_sent_date <= %(report_end_date)s),
      vl_sent_date as (select * from tmp_vl_sent_date where row_num = 1),
 
      tmp_switch_sub_date as (SELECT encounter_id,
@@ -84,8 +84,8 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                     follow_up_date                                                                             AS FollowUpDate,
                                     ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                              FROM FollowUp
-                             WHERE follow_up_date >= REPORT_START_DATE
-                               and follow_up_date <= REPORT_END_DATE
+                             WHERE follow_up_date >= %(report_start_date)s
+                               and follow_up_date <= %(report_end_date)s
                                and regimen_change is not null),
      switch_sub_date as (select * from tmp_switch_sub_date where row_num = 1),
 
@@ -97,9 +97,9 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                  WHERE art_start_date IS NOT NULL
                                    AND (
                                      (viral_load_perform_date IS NOT NULL AND
-                                      viral_load_perform_date >= REPORT_START_DATE
+                                      viral_load_perform_date >= %(report_start_date)s
                                          AND viral_load_perform_date
-                                          <= REPORT_END_DATE)
+                                          <= %(report_end_date)s)
                                          OR
                                      viral_load_perform_date IS NULL
                                      )),
@@ -169,8 +169,8 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                          ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                                   FROM FollowUp
                                   WHERE follow_up_status in ('Alive', 'Restart medication')
-                                    AND follow_up_date >= REPORT_START_DATE
-                                    AND follow_up_date <= REPORT_END_DATE),
+                                    AND follow_up_date >= %(report_start_date)s
+                                    AND follow_up_date <= %(report_end_date)s),
      latest_alive_restart as (select * from tmp_latest_alive_restart where row_num = 1),
      vl_eligibility as (SELECT f_case.art_start_date                                                       as art_start_date,
                                f_case.breastfeeding_status                                                 as BreastFeeding,
@@ -225,18 +225,18 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
                                            AND f_case.pregnancy_status = 'Yes'
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) > 90)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) > 90)
                                        THEN DATE_ADD(f_case.art_start_date, INTERVAL 91 DAY)
 
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) <= 180)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) <= 180)
                                        THEN NULL
 
 
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) > 180)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) > 180)
                                        THEN DATE_ADD(f_case.art_start_date, INTERVAL 181 DAY)
 
                                    WHEN
@@ -300,17 +300,17 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
                                            AND f_case.pregnancy_status = 'Yes'
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) > 90)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) > 90)
                                        THEN 'First VL for Pregnant'
 
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) <= 180)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) <= 180)
                                        THEN 'N/A'
 
                                    WHEN
                                        (vlperfdate.viral_load_ref_date IS NULL
-                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) > 180)
+                                           AND TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) > 180)
                                        THEN 'First VL'
 
 
@@ -344,7 +344,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
 
                                    ELSE 'Unassigned' End                                                   AS vl_status_final,
                                CASE
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12)
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12)
                                        AND (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                          (sub_switch_date.FollowUpDate IS NULL OR
                                           sub_switch_date.FollowUpDate = '1900-01-01 00:00:00.000') AND
@@ -352,7 +352,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                           vlperfdate.viral_load_ref_date = '1900-01-01 00:00:00.000') AND
                                          (vlperfdate.viral_load_count IS NULL))
                                        THEN '1st VL after 6 months'
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                          (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                          (f_case.breastfeeding_status is null OR f_case.breastfeeding_status = 'No') AND
                                          (sub_switch_date.FollowUpDate IS NULL OR
@@ -363,7 +363,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                           vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
                                          (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 51))
                                        THEN '2nd VL at 12 months'
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                          (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                          (f_case.breastfeeding_status is null OR f_case.breastfeeding_status = 'No') AND
                                          (sub_switch_date.FollowUpDate IS NULL OR
@@ -374,7 +374,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                           vlperfdate.viral_load_ref_date IS NOT NULL) AND
                                          (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 51))
                                        THEN 'Annual VL 1'
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                          (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                          (f_case.breastfeeding_status is null OR f_case.breastfeeding_status = 'No') AND
                                          (sub_switch_date.FollowUpDate IS NULL OR
@@ -382,7 +382,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                          (vlperfdate.viral_load_ref_date = '1900-01-01' or
                                           vlperfdate.viral_load_ref_date IS NULL)
                                        AND (vlperfdate.viral_load_count IS NULL)) THEN 'Annual VL 2'
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 3) AND
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 3) AND
                                          (f_case.pregnancy_status = 'Yes') AND
                                          (f_case.breastfeeding_status is null or f_case.breastfeeding_status = 'No') AND
                                          (sub_switch_date.FollowUpDate IS NULL OR
@@ -391,36 +391,36 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                           vlperfdate.viral_load_ref_date IS NULL) AND
                                          (vlperfdate.viral_load_count IS NULL)) THEN '1st VL at 3 months(Pregnant)'
                                    WHEN ((f_case.pregnancy_status = 'Yes') AND
-                                         (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 3) AND
+                                         (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 3) AND
                                          (f_case.lmp_date is not null) AND
-                                         (TIMESTAMPDIFF(WEEK, REPORT_END_DATE,
+                                         (TIMESTAMPDIFF(WEEK, %(report_end_date)s,
                                                         DATE_ADD(f_case.lmp_date, INTERVAL 280 DAY)) < 34) AND
                                          (vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
                                          (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 51) AND
-                                         (TIMESTAMPDIFF(MONTH, vlperfdate.viral_load_ref_date, REPORT_END_DATE) >= 3))
+                                         (TIMESTAMPDIFF(MONTH, vlperfdate.viral_load_ref_date, %(report_end_date)s) >= 3))
                                        THEN 'VL at 1st ANC 1'
-                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 3) and
+                                   WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 3) and
                                          (f_case.lmp_date is not null) AND
-                                         (TIMESTAMPDIFF(MONTH, REPORT_END_DATE,
+                                         (TIMESTAMPDIFF(MONTH, %(report_end_date)s,
                                                         DATE_ADD(f_case.lmp_date, INTERVAL 280 DAY)) < 34) AND
                                          (vlperfdate.viral_load_ref_date IS NULL or
                                           vlperfdate.viral_load_ref_date = '1900-01-01 00:00:00.000') AND
                                          (f_case.pregnancy_status = 'Yes'))
                                        THEN 'VL at 1st ANC 2'
                                    WHEN ((f_case.pregnancy_status = 'Yes') AND
-                                         (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 3) AND
+                                         (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 3) AND
                                          (f_case.lmp_date is null or f_case.lmp_date = '1900-01-01 00:00:00.000') AND
-                                         (TIMESTAMPDIFF(WEEK, REPORT_END_DATE,
+                                         (TIMESTAMPDIFF(WEEK, %(report_end_date)s,
                                                         DATE_ADD(f_case.follow_up_date, INTERVAL 280 DAY)) <
                                           34) AND
                                          (vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
                                          (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 51) AND
-                                         (TIMESTAMPDIFF(MONTH, vlperfdate.viral_load_ref_date, REPORT_END_DATE) >= 3))
+                                         (TIMESTAMPDIFF(MONTH, vlperfdate.viral_load_ref_date, %(report_end_date)s) >= 3))
                                        THEN 'VL at 1st ANC 3'
                                    WHEN ((f_case.lmp_date is not null and f_case.lmp_date != '1900-01-01 00:00:00.000')
-                                       AND (TIMESTAMPDIFF(WEEK, REPORT_END_DATE,
+                                       AND (TIMESTAMPDIFF(WEEK, %(report_end_date)s,
                                                           DATE_ADD(f_case.lmp_date, INTERVAL 280 DAY)) < 34) AND
                                          (vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
@@ -429,7 +429,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                    WHEN ((f_case.pregnancy_status = 'Yes') AND
                                          (f_case.lmp_date is not null and
                                           f_case.lmp_date != '1900-01-01 00:00:00.000') AND
-                                         (DATE_ADD(f_case.lmp_date, INTERVAL 280 DAY) <= REPORT_END_DATE) AND
+                                         (DATE_ADD(f_case.lmp_date, INTERVAL 280 DAY) <= %(report_end_date)s) AND
                                          (vlperfdate.viral_load_ref_date IS NULL OR
                                           vlperfdate.viral_load_ref_date =
                                           '1900-01-01 00:00:00.000' or
@@ -452,7 +452,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                           vlperfdate.viral_load_ref_date !=
                                           '1900-01-01 00:00:00.000') AND
                                          (vlperfdate.viral_load_ref_date < f_case.follow_up_date and
-                                          TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, REPORT_END_DATE) > 180))
+                                          TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, %(report_end_date)s) > 180))
                                        THEN 'Every 6 months untill MTCT ends'
                                    WHEN ((vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
@@ -488,26 +488,26 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                          (vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date !=
                                           '1900-01-01 00:00:00.000') AND
-                                         (TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, REPORT_END_DATE) >= 90))
+                                         (TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, %(report_end_date)s) >= 90))
                                        THEN 'Other 1'
                                    When ((f_case.pregnancy_status = 'Yes') AND
                                          (vlperfdate.viral_load_ref_date IS not NULL and
                                           vlperfdate.viral_load_ref_date !=
                                           '1900-01-01 00:00:00.000') AND
-                                         (TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, REPORT_END_DATE) >= 90))
+                                         (TIMESTAMPDIFF(DAY, vlperfdate.viral_load_ref_date, %(report_end_date)s) >= 90))
                                        THEN 'Other 2'
                                    ELSE 'Other 3' End                                                      AS vl_key,
                                CASE
-                                   WHEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12)
-                                       THEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE))
-                                   ELSE (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE)) END AS datediffer,
+                                   WHEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12)
+                                       THEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s))
+                                   ELSE (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s)) END AS datediffer,
                                CASE
                                    WHEN 1 = 1 THEN DATE_ADD(f_case.art_start_date, INTERVAL
                                                             365 *
-                                                            TIMESTAMPDIFF(YEAR, f_case.art_start_date, REPORT_END_DATE)
+                                                            TIMESTAMPDIFF(YEAR, f_case.art_start_date, %(report_end_date)s)
                                                             DAY)
                                    ELSE DATE_ADD(f_case.art_start_date, INTERVAL
-                                                 365 * TIMESTAMPDIFF(YEAR, f_case.art_start_date, REPORT_END_DATE)
+                                                 365 * TIMESTAMPDIFF(YEAR, f_case.art_start_date, %(report_end_date)s)
                                                  DAY) END                                                  AS datesecond,
                                f_case.breastfeeding_status,
                                f_case.lmp_date
@@ -529,10 +529,10 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                  Left join all_art_follow_ups on f_case.client_id = all_art_follow_ups.client_id
 
                         where all_art_follow_ups.follow_up_status in ('Alive', 'Restart Medication')
-                          and TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_START_DATE) >= 0)
+                          and TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_start_date)s) >= 0)
 select t.Sex,
        Weight,
-       TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_START_DATE) as Age,
+       TIMESTAMPDIFF(YEAR, date_of_birth, %(report_start_date)s) as Age,
        date_hiv_confirmed,
        art_start_date,
        FollowUpDate,
@@ -559,11 +559,11 @@ select t.Sex,
 #        case
 #
 #            when t.vl_status_final = 'N/A' THEN 'Not Applicable'
-#            when t.eligiblityDate <= REPORT_START_DATE THEN 'Eligible for Viral Load'
-#            when t.eligiblityDate > REPORT_START_DATE THEN 'Viral Load Done'
+#            when t.eligiblityDate <= %(report_start_date)s THEN 'Eligible for Viral Load'
+#            when t.eligiblityDate > %(report_start_date)s THEN 'Viral Load Done'
 #            when t.art_start_date = '1900-01-01 00:00:00.000' and t.follow_up_status is null THEN 'Not Started ART'
 #            end                                          as viral_load_status_compare
 from vl_eligibility t
          left join mamba_dim_client client on t.PatientId = client.client_id
-where t.eligiblityDate <= REPORT_END_DATE
+where t.eligiblityDate <= %(report_end_date)s
 ;

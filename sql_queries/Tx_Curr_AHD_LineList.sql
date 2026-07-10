@@ -112,7 +112,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                              ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY visitect_cd4_test_date DESC, encounter_id DESC) AS row_num
                       from FollowUp
                       where visitect_cd4_test_date is not null
-                        and visitect_cd4_test_date <= COALESCE(REPORT_END_DATE, CURDATE())),
+                        and visitect_cd4_test_date <= COALESCE(%(report_end_date)s, CURDATE())),
      visitect as (select * from tmp_visitect where row_num = 1),
 
      tmp_tpt_type AS (SELECT patientid,
@@ -148,7 +148,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                        ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                                 FROM FollowUp
                                 WHERE DiagnosticTest IS NOT NULL
-                                  AND follow_up_date <= REPORT_END_DATE),
+                                  AND follow_up_date <= %(report_end_date)s),
      tb_diagnostic_test as (select * from tmp_tb_diagnostic_test where row_num = 1),
 
      tmp_tb_diagnostic_result AS (SELECT patientid,
@@ -156,7 +156,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                          ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                                   FROM FollowUp
                                   WHERE DiagnosticTestResult IS NOT NULL
-                                    AND follow_up_date <= REPORT_END_DATE),
+                                    AND follow_up_date <= %(report_end_date)s),
      tb_diagnostic_result as (select * from tmp_tb_diagnostic_result where row_num = 1),
 
      tmp_tb_LF_LAM_result AS (SELECT patientid,
@@ -164,14 +164,14 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                      ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                               FROM FollowUp
                               WHERE LF_LAM_result IS NOT NULL
-                                AND follow_up_date <= REPORT_END_DATE),
+                                AND follow_up_date <= %(report_end_date)s),
      tb_LF_LAM_result as (select * from tmp_tb_LF_LAM_result where row_num = 1),
      tmp_tb_Gene_Xpert_result AS (SELECT patientid,
                                          Gene_Xpert_result                                                                          AS Gene_Xpert_result,
                                          ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                                   FROM FollowUp
                                   WHERE Gene_Xpert_result IS NOT NULL
-                                    AND follow_up_date <= REPORT_END_DATE),
+                                    AND follow_up_date <= %(report_end_date)s),
      tb_Gene_Xpert_result as (select * from tmp_tb_Gene_Xpert_result where row_num = 1),
 
      tmp_tpt_screened AS (SELECT patientid,
@@ -186,7 +186,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                   ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                            FROM FollowUp
                            WHERE tb_screening IS NOT NULL
-                             AND follow_up_date <= REPORT_END_DATE),
+                             AND follow_up_date <= %(report_end_date)s),
      tpt_screening as (select * from tmp_tpt_screening where row_num = 1),
      tmp_tpt_adherence AS (SELECT patientid,
                                   TPT_Adherance                                                                              AS TPT_Adherence,
@@ -224,7 +224,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                  viral_load_sent_date,
                                  ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY viral_load_sent_date DESC, encounter_id DESC) AS row_num
                           from FollowUp
-                          where follow_up_date <= REPORT_END_DATE),
+                          where follow_up_date <= %(report_end_date)s),
      vl_sent_date AS (select * from tmp_vl_sent_date where row_num = 1),
 -- VL Performed date
 
@@ -235,7 +235,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                  From FollowUp
                                  WHERE follow_up_status IS NOT NULL
                                    AND art_start_date IS NOT NULL
-                                   AND follow_up_date <= REPORT_END_DATE
+                                   AND follow_up_date <= %(report_end_date)s
                                    AND viral_load_perform_date is not null),
      tmp_vl_performed_date_2 as (select * from tmp_vl_performed_date_1 where row_num = 1),
 
@@ -276,13 +276,13 @@ WITH FollowUp AS (select follow_up.encounter_id,
                      FROM FollowUp
                      WHERE follow_up_status IS NOT NULL
                        AND art_start_date IS NOT NULL
-                       AND follow_up_date <= REPORT_END_DATE),
+                       AND follow_up_date <= %(report_end_date)s),
      tx_curr AS (select *
                  from tmp_tx_curr
                  where row_num = 1
-                   and treatment_end_date >= REPORT_END_DATE
+                   and treatment_end_date >= %(report_end_date)s
                    AND follow_up_status in ('Alive', 'Restart medication')
-         --  and TIMESTAMPDIFF(DAY, art_start_date, REPORT_END_DATE) >= 0
+         --  and TIMESTAMPDIFF(DAY, art_start_date, %(report_end_date)s) >= 0
      )
 
 SELECT DISTINCT CASE client.sex
@@ -290,12 +290,12 @@ SELECT DISTINCT CASE client.sex
                     WHEN 'MALE' THEN 'M'
                     end                                                    as Sex,
                 f_case.Weight                                              as Weight,
-                TIMESTAMPDIFF(YEAR, client.date_of_birth, REPORT_END_DATE) as Age,
+                TIMESTAMPDIFF(YEAR, client.date_of_birth, %(report_end_date)s) as Age,
                 client.patient_uuid                                        as PatientGUID,
                 f_case.height                                              as Height,
                 f_case.date_hiv_confirmed                                  as HIV_Confirmed_Date,
                 f_case.art_start_date                                      as ARTStartDate,
-                PERIOD_DIFF(date_format(REPORT_END_DATE, '%Y%m'),
+                PERIOD_DIFF(date_format(%(report_end_date)s, '%Y%m'),
                             date_format(f_case.art_start_date, '%Y%m'))    as MonthsOnART,
                 f_case.follow_up_date                                      as FollowUpDate,
                 f_case.current_who_hiv_stage                               as WHOStage,
@@ -385,17 +385,17 @@ SELECT DISTINCT CASE client.sex
                 cca_screened.CCA_Screened                                  as CCA_Screened,
                 f_case.dsd_category                                        as DSD_Category,
                 CASE
-                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(REPORT_END_DATE, CURDATE())) < 5 THEN 'Yes'
-                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(REPORT_END_DATE, CURDATE())) >= 5 AND
+                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(%(report_end_date)s, CURDATE())) < 5 THEN 'Yes'
+                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(%(report_end_date)s, CURDATE())) >= 5 AND
                          ((visitect.visitect_cd4_result is null and f_case.cd4_count IS NOT NULL AND
                            f_case.cd4_count < 200) or (visitect.visitect_cd4_result = 'VISITECT <200 copies/ml'))
                         THEN 'Yes'
-                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(REPORT_END_DATE, CURDATE())) >= 5 AND
+                    WHEN TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(%(report_end_date)s, CURDATE())) >= 5 AND
                          f_case.current_who_hiv_stage IS NOT NULL AND
                          (f_case.current_who_hiv_stage = 'WHO stage 3 adult' Or
                           f_case.current_who_hiv_stage = 'WHO stage 3 peds' Or
                           f_case.current_who_hiv_stage = 'WHO stage 4 peds') THEN 'Yes'
-                    WHEN (TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(REPORT_END_DATE, CURDATE())) >= 5 AND
+                    WHEN (TIMESTAMPDIFF(YEAR, client.date_of_birth, COALESCE(%(report_end_date)s, CURDATE())) >= 5 AND
                           f_case.current_who_hiv_stage IS NOT NULL AND
                           f_case.current_who_hiv_stage = 'WHO stage 4 adult') THEN 'Yes'
                     ELSE 'No' END                                          as AHD,

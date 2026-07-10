@@ -66,7 +66,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                              followup_date                                                                                                          AS FollowupDate,
                              ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.followup_date DESC , FollowUp.encounter_id DESC ) AS row_num
                       FROM FollowUp
-                      where followup_date <= REPORT_END_DATE
+                      where followup_date <= %(report_end_date)s
                         and TB_ProphylaxisType is not null),
 
      tmp_tpt_start as (select encounter_id,
@@ -75,14 +75,14 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                               ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.inhprophylaxis_started_date DESC , FollowUp.encounter_id DESC ) AS row_num
                        from FollowUp
                        where inhprophylaxis_started_date is not null
-                         and followup_date <= REPORT_END_DATE),
+                         and followup_date <= %(report_end_date)s),
      tmp_tpt_completed as (select encounter_id,
                                   client_id,
                                   InhprophylaxisCompletedDate                                                                                                          as InhprophylaxisCompletedDate,
                                   ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.InhprophylaxisCompletedDate DESC , FollowUp.encounter_id DESC ) AS row_num
                            from FollowUp
                            where InhprophylaxisCompletedDate is not null
-                             and followup_date <= REPORT_END_DATE),
+                             and followup_date <= %(report_end_date)s),
 
      tmp_latest_follow_up as (SELECT encounter_id,
                                      client_id,
@@ -90,7 +90,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                                      ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.followup_date DESC, FollowUp.encounter_id DESC ) AS row_num
                               FROM FollowUp
                               WHERE follow_up_status IS NOT NULL
-                                AND followup_date <= REPORT_END_DATE),
+                                AND followup_date <= %(report_end_date)s),
      tpt_type as (select * from tmp_tpt_type where row_num = 1),
      tpt_start as (select * from tmp_tpt_start where row_num = 1),
      tpt_completed as (select * from tmp_tpt_completed where row_num = 1),
@@ -134,7 +134,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
 
 select tmp_tpt.Sex,
        tmp_tpt.weight_in_kg                                                as Weight,
-       TIMESTAMPDIFF(YEAR, client.date_of_birth, REPORT_END_DATE)             as Age,
+       TIMESTAMPDIFF(YEAR, client.date_of_birth, %(report_end_date)s)             as Age,
        tpt_start.inhprophylaxis_started_date                               as TPT_Started_Date,
        tpt_completed.InhprophylaxisCompletedDate                           as TPT_Completed_Date,
        CASE
@@ -195,7 +195,7 @@ FROM FollowUp
          Left join tpt_completed on tmp_tpt.client_id = tpt_completed.client_id
          Left join tpt_type on tmp_tpt.client_id = tpt_type.client_id
          left join mamba_dim_client client on tmp_tpt.client_id = client.client_id
-where tmp_tpt.art_end_date >= REPORT_END_DATE
+where tmp_tpt.art_end_date >= %(report_end_date)s
   AND tmp_tpt.follow_up_status in ('Alive', 'Restart medication')
-  AND tmp_tpt.art_start_date <= REPORT_END_DATE
-  and TIMESTAMPDIFF(DAY, tmp_tpt.art_start_date, REPORT_END_DATE) >= 0;
+  AND tmp_tpt.art_start_date <= %(report_end_date)s
+  and TIMESTAMPDIFF(DAY, tmp_tpt.art_start_date, %(report_end_date)s) >= 0;

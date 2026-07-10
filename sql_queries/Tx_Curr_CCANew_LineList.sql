@@ -63,21 +63,21 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                               follow_up_date                                                                             As SelectedFollowUpDate,
                               ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                        from FollowUP
-                       where follow_up_date <= REPORT_START_DATE
+                       where follow_up_date <= %(report_start_date)s
                          and screening_status = 'Cervical cancer screening performed'),
      tmp_prev_cxca_1 as (select * from tmp_prev_cxca where row_num = 1),
 
      prev_cxca as (select FollowUP.client_id,
                           CASE
                               WHEN (
-                                  TIMESTAMPDIFF(DAY, FollowUP.HPV_DNA_RESULT_RECEIVED_DATE, REPORT_END_DATE) > 1095 AND
+                                  TIMESTAMPDIFF(DAY, FollowUP.HPV_DNA_RESULT_RECEIVED_DATE, %(report_end_date)s) > 1095 AND
                                   FollowUP.ccs_hpv_result = 'Negative result')
                                   THEN 'Need Re-Screening'
-                              WHEN (TIMESTAMPDIFF(DAY, FollowUP.date_via_result, REPORT_END_DATE) > 730 AND
+                              WHEN (TIMESTAMPDIFF(DAY, FollowUP.date_via_result, %(report_end_date)s) > 730 AND
                                     FollowUP.ccs_via_result = 'VIA negative')
                                   THEN 'Need Re-Screening'
                               WHEN (
-                                  TIMESTAMPDIFF(DAY, FollowUP.date_cytology_result_received, REPORT_END_DATE) > 1095 AND
+                                  TIMESTAMPDIFF(DAY, FollowUP.date_cytology_result_received, %(report_end_date)s) > 1095 AND
                                   FollowUP.cytology_result = 'Negative result')
                                   THEN 'Need Re-Screening'
                               WHEN (FollowUP.ccs_treat_received_date is null AND
@@ -87,13 +87,13 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                                      FollowUP.ccs_via_result = 'VIA positive: eligible for cryo/thermo-coagula' OR
                                      FollowUP.ccs_via_result = 'VIA Positive: Non-Eligible for'))
                                   THEN 'Need Re-Screening'
-                              WHEN TIMESTAMPDIFF(DAY, FollowUP.ccs_treat_received_date, REPORT_END_DATE) > 181 AND
+                              WHEN TIMESTAMPDIFF(DAY, FollowUP.ccs_treat_received_date, %(report_end_date)s) > 181 AND
                                    FollowUP.ccs_treat_received_date is not null
                                   THEN 'Need Post Tx FU Screening'
-                              WHEN (TIMESTAMPDIFF(DAY, FollowUP.hpv_dna_result_received_date, REPORT_END_DATE) > 356 AND
+                              WHEN (TIMESTAMPDIFF(DAY, FollowUP.hpv_dna_result_received_date, %(report_end_date)s) > 356 AND
                                     FollowUP.ccs_hpv_result = 'Positive' AND
                                     FollowUP.ccs_via_result = 'VIA negative') THEN 'Need Re-Screening'
-                              WHEN (FollowUP.ccs_next_date <= REPORT_END_DATE AND FollowUP.ccs_next_date is not null)
+                              WHEN (FollowUP.ccs_next_date <= %(report_end_date)s AND FollowUP.ccs_next_date is not null)
                                   THEN 'Need Re-Screening' END         AS PrevCxCaStatus,
                           CASE
                               WHEN FollowUP.COLPOSCOPY_EXAM_DATE IS NOT NULL and
@@ -190,19 +190,19 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                                   THEN 'VIA_Suspected' END             AS Prev_CCS_Screen_Result,
                           CASE
                               when (FollowUP.CCS_Precancerous_Treat = 'Cryosurgery of lesion of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date < REPORT_START_DATE And
+                                   ((FollowUP.CCS_Treat_Received_Date < %(report_start_date)s And
                                      FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date < REPORT_START_DATE) THEN 'Cryotherapy'
+                                    FollowUP.follow_up_date < %(report_start_date)s) THEN 'Cryotherapy'
                               when (FollowUP.CCS_Precancerous_Treat =
                                     'Loop electrosurgical excision procedure of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date < REPORT_START_DATE
+                                   ((FollowUP.CCS_Treat_Received_Date < %(report_start_date)s
                                        And FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date < REPORT_START_DATE)
+                                    FollowUP.follow_up_date < %(report_start_date)s)
                                   THEN 'LEEP'
                               when (FollowUP.CCS_Precancerous_Treat = 'Thermocauterization of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date < REPORT_START_DATE And
+                                   ((FollowUP.CCS_Treat_Received_Date < %(report_start_date)s And
                                      FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date < REPORT_START_DATE)
+                                    FollowUP.follow_up_date < %(report_start_date)s)
                                   THEN 'Thermocoagulation' end         as Prev_CxCa_TreatmentGiven,
                           CASE
                               when FollowUP.CCS_Treat_Received_Date is not null
@@ -217,8 +217,8 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                               follow_up_date                                                                             As SelectedFollowUpDate,
                               ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                        from FollowUP
-                       where follow_up_date >= REPORT_START_DATE
-                         and follow_up_date <= REPORT_END_DATE
+                       where follow_up_date >= %(report_start_date)s
+                         and follow_up_date <= %(report_end_date)s
                          and screening_status = 'Cervical cancer screening performed'),
 
 
@@ -268,7 +268,7 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                           FollowUP.date_client_served_in_the_referred_ AS Curr_Date_Client_Served_in_RefferedHF,
                           case
                               when CCaCounsellingGiven = 'Yes' and
-                                   (follow_up_date between REPORT_START_DATE and REPORT_END_DATE) THEN 'Yes'
+                                   (follow_up_date between %(report_start_date)s and %(report_end_date)s) THEN 'Yes'
                               else 'No' end                            as Counselled,
                           Accepted                                     as Accepted,
                           CASE
@@ -326,19 +326,19 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                                   THEN 'VIA_Suspected' END             AS Curr_CCS_Screen_Result,
                           CASE
                               when (FollowUP.CCS_Precancerous_Treat = 'Cryosurgery of lesion of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date between REPORT_START_DATE and REPORT_END_DATE And
+                                   ((FollowUP.CCS_Treat_Received_Date between %(report_start_date)s and %(report_end_date)s And
                                      FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date between REPORT_START_DATE and REPORT_END_DATE)
+                                    FollowUP.follow_up_date between %(report_start_date)s and %(report_end_date)s)
                                   THEN 'Cryotherapy'
                               when (FollowUP.CCS_Precancerous_Treat =
                                     'Loop electrosurgical excision procedure of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date between REPORT_START_DATE and REPORT_END_DATE And
+                                   ((FollowUP.CCS_Treat_Received_Date between %(report_start_date)s and %(report_end_date)s And
                                      FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date between REPORT_START_DATE and REPORT_END_DATE) THEN 'LEEP'
+                                    FollowUP.follow_up_date between %(report_start_date)s and %(report_end_date)s) THEN 'LEEP'
                               when (FollowUP.CCS_Precancerous_Treat = 'Thermocauterization of cervix') and
-                                   ((FollowUP.CCS_Treat_Received_Date between REPORT_START_DATE and REPORT_END_DATE And
+                                   ((FollowUP.CCS_Treat_Received_Date between %(report_start_date)s and %(report_end_date)s And
                                      FollowUP.CCS_Treat_Received_Date is not null) OR
-                                    FollowUP.follow_up_date between REPORT_START_DATE and REPORT_END_DATE)
+                                    FollowUP.follow_up_date between %(report_start_date)s and %(report_end_date)s)
                                   THEN 'Thermocoagulation'
                               end                                      as Curr_CxCa_TreatmentGiven,
                           CASE
@@ -355,17 +355,17 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                             art_start_date,
                             ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                      from FollowUP
-                     where follow_up_date <= REPORT_END_DATE),
+                     where follow_up_date <= %(report_end_date)s),
      tx_curr as (select *
                  from tmp_tx_curr
                  where row_num = 1
                    and follow_up_status in ('Alive', 'Restart medication')
-                   and art_end_date >= REPORT_END_DATE
-         -- and TIMESTAMPDIFF(DAY, tmp_tx_curr.art_start_date, REPORT_END_DATE) >= 0
+                   and art_end_date >= %(report_end_date)s
+         -- and TIMESTAMPDIFF(DAY, tmp_tx_curr.art_start_date, %(report_end_date)s) >= 0
      ),
      cxca_final as (select client.sex                                                 as Sex,
                            FollowUP.weight_text_                                      as Weight,
-                           timestampdiff(YEAR, client.date_of_birth, REPORT_END_DATE) as Age,
+                           timestampdiff(YEAR, client.date_of_birth, %(report_end_date)s) as Age,
                            FollowUP.follow_up_date,
                            FollowUP.art_start_date                                    AS ArtStartDate,
                            tx_curr.follow_up_status                                   AS FollowUpStatus,
@@ -379,7 +379,7 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                                WHEN prev_cxca.PrevCxCaStatus IS NULL AND prev_cxca.screening_status IS NULL
                                    THEN 'Never Screened'
                                WHEN prev_cxca.PrevCxCaStatus IS NULL AND (prev_cxca.CCS_Next_Date is null
-                                   Or prev_cxca.CCS_Next_Date > REPORT_END_DATE) THEN 'Not Eligible'
+                                   Or prev_cxca.CCS_Next_Date > %(report_end_date)s) THEN 'Not Eligible'
                                ELSE prev_cxca.PrevCxCaStatus END                      AS EligibilityReason,
                            prev_cxca.Prev_Screen_Type,
                            prev_cxca.Prev_Screen_Method,
@@ -407,7 +407,7 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                            prev_cxca.Prev_Date_Client_Served_in_RefferedHF,
                            prev_cxca.Prev_CCS_Screen_Result,
                            CASE
-                               WHEN FollowUP.follow_up_date between REPORT_START_DATE and REPORT_END_DATE THEN 'Yes'
+                               WHEN FollowUP.follow_up_date between %(report_start_date)s and %(report_end_date)s THEN 'Yes'
                                ELSE 'No' END                                          AS Seen,
                            curr_cxca.Curr_CSS_Screen_Done_Date_Calculated,
                            curr_cxca.Counselled,
@@ -448,11 +448,11 @@ WITH FollowUP AS (SELECT follow_up.encounter_id,
                              Left join prev_cxca on tx_curr.client_id = prev_cxca.client_id
                              left join curr_cxca on tx_curr.client_id = curr_cxca.client_id
 
-                    where timestampdiff(YEAR, client.date_of_birth, REPORT_END_DATE) BETWEEN 15
+                    where timestampdiff(YEAR, client.date_of_birth, %(report_end_date)s) BETWEEN 15
                         AND 100
                       AND client.sex = 'FEMALE'
                       AND FollowUP.follow_up_date
-                        < REPORT_END_DATE
+                        < %(report_end_date)s
                       AND FollowUP.art_start_date is not null)
 select CASE Sex
            WHEN 'FEMALE' THEN 'F'

@@ -101,7 +101,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                         ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                  FROM FollowUp AS c
                  where CCaCounsellingGiven = 'Yes'
-                   and CSS_Screen_Done_Date_Calculated <= REPORT_END_DATE),
+                   and CSS_Screen_Done_Date_Calculated <= %(report_end_date)s),
      cca as (select * from tmp_cca where row_num = 1),
      tmp_latest_follow_up as (select client_id,
                                      encounter_id,
@@ -109,7 +109,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                                      follow_up_date,
                                      ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                               from FollowUp
-                              where follow_up_date <= REPORT_END_DATE
+                              where follow_up_date <= %(report_end_date)s
                                 and follow_up_status is not null),
      latest_follow_up as (select *
                           from tmp_latest_follow_up
@@ -137,7 +137,7 @@ select CASE
            WHEN client.sex = 'MALE' THEN 'M'
            END                                                    as Sex,
        latest_follow_up_all.weight,
-       TIMESTAMPDIFF(YEAR, client.date_of_birth, REPORT_END_DATE) AS Age,
+       TIMESTAMPDIFF(YEAR, client.date_of_birth, %(report_end_date)s) AS Age,
        cca.CCS_OfferedYes                                         as CCS_OfferedYes,
        cca.CCS_OfferedNo                                          as CCS_OfferedNo,
        cca.CCS_AcceptedYes                                        as CCS_AcceptedYes,
@@ -171,5 +171,5 @@ select CASE
 FROM latest_follow_up_all
          join mamba_dim_client AS client on latest_follow_up_all.client_id = client.client_id
          Left join cca on latest_follow_up_all.client_id = cca.client_id
-where (art_start_date <= REPORT_END_DATE or art_start_date is null)
+where (art_start_date <= %(report_end_date)s or art_start_date is null)
   AND client.Sex = 'Female';

@@ -71,7 +71,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                FROM FollowUp
                                WHERE follow_up_status IS NOT NULL
                                  AND art_start_date IS NOT NULL
-                                 AND viral_load_perform_date <= REPORT_END_DATE
+                                 AND viral_load_perform_date <= %(report_end_date)s
                                GROUP BY client_id, encounter_id),
      latest_follow_up_tmp AS (SELECT client_id,
                                      follow_up_date                                                                             AS FollowupDate,
@@ -80,7 +80,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                               FROM FollowUp
                               WHERE follow_up_status IS NOT NULL
                                 AND art_start_date IS NOT NULL
-                                AND follow_up_date <= REPORT_END_DATE),
+                                AND follow_up_date <= %(report_end_date)s),
      latest_follow_up AS (select * from latest_follow_up_tmp where row_num = 1),
      vl_performed_date as (select * from vl_performed_date_tmp where row_num = 1),
      vl_test_received AS (SELECT current_age,
@@ -118,7 +118,7 @@ select CASE client.Sex
            WHEN 'MALE' THEN 'M'
            end                as                               Sex,
        weight                 as                               Weight,
-       TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_END_DATE)  as Age,
+       TIMESTAMPDIFF(YEAR, date_of_birth, %(report_end_date)s)  as Age,
        date_hiv_confirmed,
        art_start_date         as                               art_start_date,
        follow_up_date         as                               FollowUpDate,
@@ -141,5 +141,5 @@ select CASE client.Sex
 from vl_test_received
 left join mamba_dim_client client on vl_test_received.client_id = client.client_id
 where viral_load_perform_date is not null
-  And viral_load_perform_date >= DATE_ADD(REPORT_END_DATE, INTERVAL -365 DAY)
-  and viral_load_perform_date <= REPORT_END_DATE;
+  And viral_load_perform_date >= DATE_ADD(%(report_end_date)s, INTERVAL -365 DAY)
+  and viral_load_perform_date <= %(report_end_date)s;

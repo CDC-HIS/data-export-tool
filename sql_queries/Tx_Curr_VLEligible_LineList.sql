@@ -61,14 +61,14 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                  viral_load_sent_date                                                                             as VL_Sent_Date,
                                  ROW_NUMBER() over (PARTITION BY client_id ORDER BY viral_load_sent_date DESC, encounter_id DESC) AS row_num
                           FROM FollowUp
-                          WHERE follow_up_date <= REPORT_END_DATE),
+                          WHERE follow_up_date <= %(report_end_date)s),
      vl_sent_date as (select * from tmp_vl_sent_date where row_num = 1),
      tmp_switch_sub_date as (SELECT client_id,
                                     encounter_id,
                                     follow_up_date,
                                     ROW_NUMBER() over (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                              FROM FollowUp
-                             WHERE follow_up_date <= REPORT_END_DATE
+                             WHERE follow_up_date <= %(report_end_date)s
                                AND regimen_change is not null),
      switch_sub_date as (select * from tmp_switch_sub_date where row_num = 1),
      tmp_vl_performed_date as (SELECT client_id,
@@ -76,7 +76,7 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                       viral_load_perform_date,
                                       ROW_NUMBER() over (PARTITION BY client_id ORDER BY viral_load_perform_date DESC, encounter_id DESC) AS row_num
                                FROM FollowUp
-                               WHERE follow_up_date <= REPORT_END_DATE),
+                               WHERE follow_up_date <= %(report_end_date)s),
      vl_performed_date as (select *
                            from tmp_vl_performed_date
                            where row_num = 1),
@@ -101,11 +101,11 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                                      follow_up_date,
                                      ROW_NUMBER() over (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) AS row_num
                               FROM FollowUp
-                              WHERE follow_up_date <= REPORT_END_DATE),
+                              WHERE follow_up_date <= %(report_end_date)s),
      latest_follow_up as (select * from tmp_latest_follow_up where row_num = 1),
 
      vl_eligible as (SELECT client.patient_uuid                              as PatientGUID,
-                            TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_END_DATE) AS age,
+                            TIMESTAMPDIFF(YEAR, date_of_birth, %(report_end_date)s) AS age,
                             client.sex                                       as Sex,
                             f_case.encounter_id,
                             f_case.client_id                                 as PatientId,
@@ -126,108 +126,108 @@ WITH FollowUp AS (SELECT follow_up.client_id,
                             vlperfdate.viral_load_ref_date,
                             sub_switch_date.follow_up_date                   as SwitchFollowupDate,
                             CASE
-                                WHEN ((TIMESTAMPDIFF(DAY, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                WHEN ((TIMESTAMPDIFF(DAY, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NULL AND
                                       vlperfdate.viral_load_count IS NULL)
                                     THEN DATE_ADD(f_case.art_start_date, INTERVAL 181 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 181 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       (sub_switch_date.follow_up_date IS NULL) AND
                                       (vlperfdate.viral_load_ref_date IS NOT NULL) AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 365 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       (sub_switch_date.follow_up_date IS NULL) AND
                                       (vlperfdate.viral_load_ref_date is null) AND
                                       (vlperfdate.viral_load_count IS NULL))
                                     THEN DATE_ADD(f_case.art_start_date, INTERVAL
-                                                  365 * TIMESTAMPDIFF(YEAR, f_case.art_start_date, REPORT_END_DATE) DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                                  365 * TIMESTAMPDIFF(YEAR, f_case.art_start_date, %(report_end_date)s) DAY)
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                       (f_case.pregnancy_status = 'Yes') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 91 DAY)
-                                WHEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                WHEN (TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                      (f_case.pregnancy_status = 'Yes' AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NULL AND
                                       (vlperfdate.viral_load_count IS NULL))
                                     THEN DATE_ADD(f_case.art_start_date, INTERVAL 91 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       (f_case.pregnancy_status = 'Yes') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NULL AND
-                                      (vlperfdate.viral_load_count IS NULL)) THEN REPORT_END_DATE
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                      (vlperfdate.viral_load_count IS NULL)) THEN %(report_end_date)s
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       (f_case.pregnancy_status = 'Yes') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       (vlperfdate.viral_load_ref_date IS NOT NULL AND
                                        vlperfdate.viral_load_ref_date != '1900-01-01 00:00:00.000') AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000))
-                                    THEN REPORT_END_DATE
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                    THEN %(report_end_date)s
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_count >= 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 121 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) <= 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) <= 12) AND
                                       (f_case.pregnancy_status is null OR f_case.pregnancy_status = 'No') AND
                                       sub_switch_date.follow_up_date IS NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       vlperfdate.viral_load_count >= 1000)
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 121 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_ref_date >= sub_switch_date.follow_up_date) AND
                                       (vlperfdate.viral_load_count < 1000 OR vlperfdate.viral_load_count is null))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 365 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_ref_date >= sub_switch_date.follow_up_date) AND
                                       (vlperfdate.viral_load_count >= 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 121 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_ref_date < sub_switch_date.follow_up_date))
                                     THEN DATE_ADD(sub_switch_date.follow_up_date, INTERVAL 181 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) > 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) > 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NULL)
                                     THEN DATE_ADD(sub_switch_date.follow_up_date, INTERVAL 181 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) < 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) < 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000) AND
                                       (vlperfdate.viral_load_ref_date >= sub_switch_date.follow_up_date) AND
                                       (vlperfdate.viral_load_count < 1000 OR vlperfdate.viral_load_count is null))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 365 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) < 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) < 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_ref_date >= sub_switch_date.follow_up_date) AND
                                       (vlperfdate.viral_load_count >= 1000))
                                     THEN DATE_ADD(vlperfdate.viral_load_ref_date, INTERVAL 91 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) < 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) < 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NOT NULL AND
                                       (vlperfdate.viral_load_count IS NULL OR vlperfdate.viral_load_count < 1000) and
                                       (vlperfdate.viral_load_ref_date < sub_switch_date.follow_up_date))
                                     THEN DATE_ADD(sub_switch_date.follow_up_date, INTERVAL 181 DAY)
-                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, REPORT_END_DATE) < 12) AND
+                                WHEN ((TIMESTAMPDIFF(MONTH, f_case.art_start_date, %(report_end_date)s) < 12) AND
                                       sub_switch_date.follow_up_date IS NOT NULL AND
                                       vlperfdate.viral_load_ref_date IS NULL)
                                     THEN DATE_ADD(sub_switch_date.follow_up_date, INTERVAL 181 DAY)
@@ -263,5 +263,5 @@ select Sex as Sex,
        PatientGUID as PatientGUID
 from vl_eligible
 where vl_eligible.follow_up_status in ('Alive', 'Restart medication')
-  and vl_eligible.art_dose_End >= REPORT_END_DATE
-  AND art_start_date <= REPORT_END_DATE;
+  and vl_eligible.art_dose_End >= %(report_end_date)s
+  AND art_start_date <= %(report_end_date)s;

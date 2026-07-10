@@ -5,7 +5,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                          art_antiretroviral_start_date                       AS art_start_date,
                          treatment_end_date                                  AS art_dose_end,
                          next_visit_date,
-                         TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_END_DATE) as age,
+                         TIMESTAMPDIFF(YEAR, date_of_birth, %(report_end_date)s) as age,
                          date_of_birth
                   FROM mamba_flat_encounter_follow_up follow_up
                            LEFT JOIN mamba_flat_encounter_follow_up_1 follow_up_1
@@ -41,28 +41,28 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                      FROM FollowUp
                      WHERE follow_up_status IS NOT NULL
                        AND art_start_date IS NOT NULL
-                       AND follow_up_date <= REPORT_END_DATE),
+                       AND follow_up_date <= %(report_end_date)s),
 
 -- Select the latest follow-up per client
      latest_follow_up AS (SELECT *
                           FROM temp_latest
                           WHERE row_num = 1
                             and follow_up_status IN ('Alive', 'Restart medication')
-                            and art_start_date <= REPORT_END_DATE
-                            AND FollowupDate <= REPORT_END_DATE
-                            AND art_dose_end >= REPORT_END_DATE),
+                            and art_start_date <= %(report_end_date)s
+                            AND FollowupDate <= %(report_end_date)s
+                            AND art_dose_end >= %(report_end_date)s),
      latest_follow_up_pedi AS (SELECT *
                                FROM temp_latest
                                WHERE row_num = 1
                                  and follow_up_status IN ('Alive', 'Restart medication')
                                  and age < 15
-                                 and art_start_date <= REPORT_END_DATE
-                                 AND FollowupDate <= REPORT_END_DATE
-                                 AND art_dose_end >= REPORT_END_DATE),
+                                 and art_start_date <= %(report_end_date)s
+                                 AND FollowupDate <= %(report_end_date)s
+                                 AND art_dose_end >= %(report_end_date)s),
      latest_follow_up_2 AS (SELECT *
                             FROM temp_latest
                             WHERE row_num = 1
-                              and art_start_date <= REPORT_END_DATE),
+                              and art_start_date <= %(report_end_date)s),
 
 -- Consolidated temp CTE for row number calculation
      temp_previous AS (SELECT encounter_id,
@@ -77,24 +77,24 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                        FROM FollowUp
                        WHERE follow_up_status IS NOT NULL
                          AND art_start_date IS NOT NULL
-                         AND follow_up_date <= date_add(REPORT_START_DATE, INTERVAL -1 DAY)),
+                         AND follow_up_date <= date_add(%(report_start_date)s, INTERVAL -1 DAY)),
 
 -- Select the latest follow-up per client
      previous_follow_up AS (SELECT *
                             FROM temp_previous
                             WHERE row_num = 1
                               and follow_up_status IN ('Alive', 'Restart medication')
-                              AND art_start_date <= date_add(REPORT_START_DATE, INTERVAL -1 DAY)
-                              AND follow_up_date <= date_add(REPORT_START_DATE, INTERVAL -1 DAY)
-                              AND art_dose_end >= date_add(REPORT_START_DATE, INTERVAL -1 DAY)),
+                              AND art_start_date <= date_add(%(report_start_date)s, INTERVAL -1 DAY)
+                              AND follow_up_date <= date_add(%(report_start_date)s, INTERVAL -1 DAY)
+                              AND art_dose_end >= date_add(%(report_start_date)s, INTERVAL -1 DAY)),
      previous_follow_up_pedi AS (SELECT *
                                  FROM temp_previous
                                  WHERE row_num = 1
                                    and follow_up_status IN ('Alive', 'Restart medication')
                                    and age < 15
-                                   AND art_start_date <= date_add(REPORT_START_DATE, INTERVAL -1 DAY)
-                                   AND follow_up_date <= date_add(REPORT_START_DATE, INTERVAL -1 DAY)
-                                   AND art_dose_end >= date_add(REPORT_START_DATE, INTERVAL -1 DAY)),
+                                   AND art_start_date <= date_add(%(report_start_date)s, INTERVAL -1 DAY)
+                                   AND follow_up_date <= date_add(%(report_start_date)s, INTERVAL -1 DAY)
+                                   AND art_dose_end >= date_add(%(report_start_date)s, INTERVAL -1 DAY)),
 
 
      to_be_added AS (select SUM(IF(TI = 'NTI' AND New = 'E' AND follow_up_status = 5, total, 0)) AS Traced_Back,
@@ -124,13 +124,13 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                                         previous.encounter_id,
                                         CASE
                                             WHEN
-                                                latest.art_start_date > date_add(REPORT_START_DATE, INTERVAL -1 DAY) AND
-                                                latest.art_start_date <= REPORT_END_DATE
+                                                latest.art_start_date > date_add(%(report_start_date)s, INTERVAL -1 DAY) AND
+                                                latest.art_start_date <= %(report_end_date)s
                                                 THEN 'N'
                                             ELSE 'E'
                                             END                           AS new,
-                                        fn_get_ti_status(latest.client_id, date_add(REPORT_START_DATE, INTERVAL -1 DAY),
-                                                         REPORT_END_DATE) AS TI,
+                                        fn_get_ti_status(latest.client_id, date_add(%(report_start_date)s, INTERVAL -1 DAY),
+                                                         %(report_end_date)s) AS TI,
                                         CASE
                                             WHEN previous.encounter_id IS NULL THEN 'Not counted'
                                             ELSE 'counted'
@@ -167,13 +167,13 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
                                 latest.FollowupDate,
                                 previous.encounter_id,
                                 CASE
-                                    WHEN latest.art_start_date > date_add(REPORT_START_DATE, INTERVAL -1 DAY) AND
-                                         latest.art_start_date <= REPORT_END_DATE
+                                    WHEN latest.art_start_date > date_add(%(report_start_date)s, INTERVAL -1 DAY) AND
+                                         latest.art_start_date <= %(report_end_date)s
                                         THEN 'N'
                                     ELSE 'E'
                                     END                           AS new,
-                                fn_get_ti_status(latest.client_id, date_add(REPORT_START_DATE, INTERVAL -1 DAY),
-                                                 REPORT_END_DATE) AS TI,
+                                fn_get_ti_status(latest.client_id, date_add(%(report_start_date)s, INTERVAL -1 DAY),
+                                                 %(report_end_date)s) AS TI,
                                 CASE
                                     WHEN previous.encounter_id IS NULL THEN 'Not counted'
                                     ELSE 'counted'
@@ -249,7 +249,7 @@ WITH FollowUp AS (SELECT follow_up.encounter_id,
 age_out AS (select COUNT(*) as AgeOut
                  from latest_follow_up
                           join previous_follow_up on latest_follow_up.client_id = previous_follow_up.client_id
-                 where (DATE_ADD(latest_follow_up.date_of_birth, INTERVAL 15 YEAR) between REPORT_START_DATE AND REPORT_END_DATE))
+                 where (DATE_ADD(latest_follow_up.date_of_birth, INTERVAL 15 YEAR) between %(report_start_date)s AND %(report_end_date)s))
 
 select *
 from to_be_added,

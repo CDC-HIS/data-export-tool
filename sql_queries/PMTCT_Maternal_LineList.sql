@@ -11,14 +11,14 @@ WITH Enrollment AS (SELECT client_id,
                            date_referred_to_pmtct,
                            ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY date_of_enrollment_or_booking , encounter_id ) as row_num
                     FROM mamba_flat_encounter_pmtct_enrollment
-                   -- WHERE date_of_enrollment_or_booking BETWEEN REPORT_START_DATE AND REPORT_END_DATE
+                   -- WHERE date_of_enrollment_or_booking BETWEEN %(report_start_date)s AND %(report_end_date)s
 
                     ),
 
      Discharge AS (SELECT *,
                           ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY discharge_date , encounter_id ) as row_num
                    FROM mamba_flat_encounter_pmtct_discharge
-                  -- WHERE discharge_date > REPORT_START_DATE
+                  -- WHERE discharge_date > %(report_start_date)s
                    ),
 
      Episode_Window AS (SELECT e.client_id,
@@ -34,7 +34,7 @@ WITH Enrollment AS (SELECT client_id,
                                e.currently_breastfeeding_child,
                                e.pregnancy_status,
                                e.date_referred_to_pmtct,
-                               COALESCE(d.discharge_date, REPORT_END_DATE) as effective_end_date
+                               COALESCE(d.discharge_date, %(report_end_date)s) as effective_end_date
                         FROM Enrollment e
                                  LEFT JOIN Discharge d
                                            ON e.client_id = d.client_id
@@ -139,7 +139,7 @@ WITH Enrollment AS (SELECT client_id,
                                           ON ew.client_id = f.PatientId)
 SELECT client.patient_uuid                                           PatientGUID,
        client.Sex,
-       TIMESTAMPDIFF(YEAR, client.date_of_birth, REPORT_END_DATE) as `Age`,
+       TIMESTAMPDIFF(YEAR, client.date_of_birth, %(report_end_date)s) as `Age`,
        visit.weight_text_                                         as Weight,
        ew.start_date                                              as BookingDate,
        visit.art_start_date                                       AS ArtStartDate,

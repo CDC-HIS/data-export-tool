@@ -66,7 +66,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                         viral_load_performed_date,
                                         ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY viral_load_performed_date DESC , FollowUp.encounter_id DESC ) AS row_num
                                  FROM FollowUp
-                                 WHERE viral_load_performed_date <= DATE_ADD(REPORT_END_DATE, INTERVAL -6 MONTH)
+                                 WHERE viral_load_performed_date <= DATE_ADD(%(report_end_date)s, INTERVAL -6 MONTH)
                                    -- AND routine_viral_load_test_indication IS NOT NULL
                                    AND routine_viral_load_test_indication NOT IN (
                                                                                   'Viral load after EAC: repeat viral load where initial viral load greater than 50 and less than 1000 copies per ml',
@@ -87,7 +87,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                               ON tmp_vl_performed_date_1_dedup.client_id = FollowUp.client_id
                                                   AND (tmp_vl_performed_date_1_dedup.viral_load_performed_date =
                                                        FollowUp.viral_load_performed_date)
-                          WHERE FollowUp.follow_up_date <= REPORT_END_DATE
+                          WHERE FollowUp.follow_up_date <= %(report_end_date)s
                             and viral_load_sent_date is not null),
      vl_sent_date AS (select *
                       from tmp_vl_sent_date
@@ -140,7 +140,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                       )
                                     and FollowUp.viral_load_performed_date >=
                                         vl_performed_date.viral_load_performed_date
-                                    and FollowUp.viral_load_performed_date <= COALESCE(REPORT_END_DATE, CURDATE())),
+                                    and FollowUp.viral_load_performed_date <= COALESCE(%(report_end_date)s, CURDATE())),
      tmp_vl_performed_date_cf_2 AS (select * from tmp_vl_performed_date_cf where row_num = 1),
      tmp_switch_sub_date AS (SELECT FollowUp.encounter_id,
                                     FollowUp.client_id,
@@ -148,7 +148,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                     ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY follow_up_date, FollowUp.encounter_id) AS row_num
                              FROM FollowUp
                                       JOIN tmp_vl_performed_date_cf_2 cf on FollowUp.client_id = cf.client_id
-                             WHERE FollowUp.follow_up_date BETWEEN cf.viral_load_perform_date AND REPORT_END_DATE
+                             WHERE FollowUp.follow_up_date BETWEEN cf.viral_load_perform_date AND %(report_end_date)s
                                and switch is not null
                                and switch = 'Regimen switch type'),
      switch_sub_date AS (select * from tmp_switch_sub_date where row_num = 1),
@@ -161,7 +161,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                                  ON tmp_vl_performed_date_cf_2.client_id = FollowUp.client_id
                                                      AND (tmp_vl_performed_date_cf_2.viral_load_perform_date =
                                                           FollowUp.viral_load_performed_date)
-                             WHERE FollowUp.follow_up_date <= REPORT_END_DATE
+                             WHERE FollowUp.follow_up_date <= %(report_end_date)s
                                and viral_load_sent_date is not null),
      vl_sent_date_cf AS (select *
                          from tmp_vl_sent_date_cf
@@ -193,7 +193,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                          INNER JOIN vl_performed_date ON vl_performed_date.client_id = FollowUp.client_id
                                 WHERE FollowUp.eac_1 is not null
                                   AND vl_performed_date.viral_load_performed_date <= FollowUp.eac_1
-                                  AND eac_1 <= REPORT_END_DATE),
+                                  AND eac_1 <= %(report_end_date)s),
      tmp_vl_perf_date_eac_2 AS (SELECT FollowUp.client_id,
                                        eac_2                                                                                                     AS Date_EAC_Provided,
                                        ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.eac_2 , FollowUp.encounter_id DESC ) AS row_num
@@ -201,7 +201,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                          INNER JOIN vl_performed_date ON vl_performed_date.client_id = FollowUp.client_id
                                 WHERE FollowUp.eac_2 is not null
                                   AND vl_performed_date.viral_load_performed_date <= FollowUp.eac_2
-                                  AND eac_2 <= REPORT_END_DATE),
+                                  AND eac_2 <= %(report_end_date)s),
      tmp_vl_perf_date_eac_3 AS (SELECT FollowUp.client_id,
                                        eac_3                                                                                                     AS Date_EAC_Provided,
                                        ROW_NUMBER() OVER (PARTITION BY FollowUp.client_id ORDER BY FollowUp.eac_3 , FollowUp.encounter_id DESC ) as row_num
@@ -209,7 +209,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                          INNER JOIN vl_performed_date ON vl_performed_date.client_id = FollowUp.client_id
                                 WHERE FollowUp.eac_3 is not null
                                   AND vl_performed_date.viral_load_performed_date <= FollowUp.eac_3
-                                  AND eac_3 <= REPORT_END_DATE),
+                                  AND eac_3 <= %(report_end_date)s),
      vl_perf_date_eac_1 AS (select * from tmp_vl_perf_date_eac_1 where row_num = 1),
      vl_perf_date_eac_2 AS (select * from tmp_vl_perf_date_eac_2 where row_num = 1),
      vl_perf_date_eac_3 AS (select * from tmp_vl_perf_date_eac_3 where row_num = 1),
@@ -219,7 +219,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                               FROM FollowUp
                                     --   left join tmp_vl_performed_date_cf_2 cf on FollowUp.client_id = cf.client_id
                               where follow_up_status Is Not Null
-                                AND follow_up_date <= REPORT_END_DATE
+                                AND follow_up_date <= %(report_end_date)s
                            --     AND (cf.viral_load_perform_date IS NULL OR follow_up_date >= cf.viral_load_perform_date)
                               ),
      tmp_latest_alive_restart AS (SELECT client_id,
@@ -227,7 +227,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                                          ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY follow_up_date DESC, encounter_id DESC) as row_num
                                   FROM FollowUp
                                   WHERE follow_up_status IN ('Alive', 'Restart medication')
-                                    AND follow_up_date <= REPORT_END_DATE),
+                                    AND follow_up_date <= %(report_end_date)s),
      latest_alive_restart_regimen AS (SELECT client_id,
                                              regimen
                                       FROM tmp_latest_alive_restart
@@ -354,4 +354,4 @@ where ((viral_load_count BETWEEN 51 AND 1000 OR viral_load_count > 1000)
     OR
        (viral_load_status LIKE 'Low Level Viremia%' OR viral_load_status LIKE 'Det%' OR viral_load_status LIKE 'Uns%' OR
         viral_load_status LIKE 'High VL%'))
-  and TIMESTAMPDIFF(DAY, art_start_date, REPORT_END_DATE) >= 0;
+  and TIMESTAMPDIFF(DAY, art_start_date, %(report_end_date)s) >= 0;

@@ -129,7 +129,11 @@ facility_details_query_content = """
                                                                               mamba_fact_location_tag_map.location_tag_id
                                           JOIN mamba_dim_location ON mamba_dim_location.location_id = \
                                                                      mamba_fact_location_tag_map.location_id
-                                 WHERE mamba_fact_location_tag.name = 'Facility Location'; \
+                                 WHERE mamba_fact_location_tag.name = 'Facility Location'
+                                   AND mamba_fact_location_tag.retired = 0
+                                   AND (mamba_dim_location.retired = 0 OR mamba_dim_location.retired IS NULL)
+                                 ORDER BY mamba_dim_location.date_changed DESC, mamba_dim_location.date_created DESC
+                                 LIMIT 1; \
                                  """
 hmiscode_query_content = """
                          SELECT value_reference AS HMISCode
@@ -137,7 +141,12 @@ hmiscode_query_content = """
                                   JOIN mamba_fact_location_attribute_type \
                                        ON mamba_fact_location_attribute.attribute_type_id = \
                                           mamba_fact_location_attribute_type.location_attribute_type_id
-                         WHERE name = 'hmiscode'; \
+                         WHERE mamba_fact_location_attribute_type.name = 'hmiscode'
+                           AND mamba_fact_location_attribute.voided = 0
+                           AND mamba_fact_location_attribute_type.retired = 0
+                         ORDER BY mamba_fact_location_attribute.date_changed DESC,
+                                  mamba_fact_location_attribute.date_created DESC
+                         LIMIT 1; \
                          """
 
 
@@ -192,14 +201,10 @@ def zip_files_with_checksum(folder_path, zip_name):
             f"  '{final_zip_path}'\n\n"
             f"Containing zip file and checksum\n"
         )
-        root = tk.Tk()
-        root.withdraw()
         messagebox.showinfo("Zip & Checksum Operation", message_content)
 
     except Exception as e:
         logging.error(f"An error occurred during zip and checksum creation: {e}", exc_info=True)
-        root = tk.Tk()
-        root.withdraw()
         messagebox.showerror("Error", f"An error occurred during zip and checksum creation: {e}")
     finally:
         if os.path.exists(csv_archive_path):
@@ -278,13 +283,16 @@ def export_to_csv(queries_to_execute, gregorian_start_date, gregorian_end_date):
 
         hmiscode_sanitized = hmiscode_result[0][0].replace(" ", "").replace("_", "")
 
+        date_params = {
+            "report_start_date": gregorian_start_date,
+            "report_end_date": gregorian_end_date,
+        }
+
         for idx, (query_name, query_content) in enumerate(queries_to_execute.items(), start=1):
             logging.info(f"Processing query: {query_name}")
-            formatted_query = query_content.replace("REPORT_END_DATE", f"'{gregorian_end_date}'").replace(
-                "REPORT_START_DATE", f"'{gregorian_start_date}'")
 
             try:
-                cursor.execute(formatted_query)
+                cursor.execute(query_content, date_params)
                 results = cursor.fetchall()
             except mysql.connector.Error as query_err:
                 logging.error(f"Error executing query '{query_name}': {query_err}")
@@ -342,6 +350,8 @@ def export_to_csv(queries_to_execute, gregorian_start_date, gregorian_end_date):
         messagebox.showerror("Critical Error",
                              f"An unexpected error occurred during export:\n{e}\nCheck export_tool.log for details.")
     finally:
+        if 'cursor' in locals():
+            cursor.close()
         if 'conn' in locals() and conn.is_connected():
             conn.close()
             logging.info("Database connection closed in finally block.")
@@ -368,11 +378,15 @@ def run_query():
 
     gregorian_end_date = to_gregorian(ethiopian_date)
 
-    # Calculate Gregorian start date (21st of previous month in Ethiopian calendar)
-    if month == 1:  # If Meskerem (month 1), previous Ethiopian month is Puagume (month 13 of previous year)
-        gregorian_start_date = to_gregorian(EthDate(21,13,year-1))  # Correct for Puagume
+    # Report period runs from the 21st of the previous Ethiopian month to the
+    # 20th of the selected month. Puagume (month 13) only has 5-6 days and is
+    # never a selectable report month, so it isn't a "previous month" on its
+    # own terms - for Meskerem, the previous month is Nehase (12) of the prior
+    # year, skipping over Puagume entirely.
+    if month == 1:
+        gregorian_start_date = to_gregorian(EthDate(21, 12, year - 1))
     else:
-        gregorian_start_date = to_gregorian(EthDate(21,month-1,year))
+        gregorian_start_date = to_gregorian(EthDate(21, month - 1, year))
 
     queries_to_execute = {}
     for tag, path in QUERY_FILES.items():

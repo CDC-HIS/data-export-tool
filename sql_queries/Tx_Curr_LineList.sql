@@ -65,7 +65,7 @@ WITH FollowUp AS (select follow_up.encounter_id,
                      FROM FollowUp
                      WHERE follow_up_status IS NOT NULL
                        AND art_start_date IS NOT NULL
-                       AND follow_up_date <= REPORT_END_DATE),
+                       AND follow_up_date <= %(report_end_date)s),
      latestDSD_tmp AS (SELECT PatientId,
                               follow_up_date                                                                               AS latestDsdDate,
                               encounter_id,
@@ -73,16 +73,16 @@ WITH FollowUp AS (select follow_up.encounter_id,
                               ROW_NUMBER() OVER (PARTITION BY PatientId ORDER BY follow_up_date DESC , encounter_id DESC ) AS row_num
                        FROM FollowUp
                        WHERE assessment_date IS NOT NULL
-                         AND follow_up_date <= REPORT_END_DATE
-                         AND assessment_date <= REPORT_END_DATE),
+                         AND follow_up_date <= %(report_end_date)s
+                         AND assessment_date <= %(report_end_date)s),
 
      latestDSD AS (select * from latestDSD_tmp where row_num = 1),
      tx_curr AS (select *
                  from tx_curr_all
                  where row_num = 1
-                   and treatment_end_date >= REPORT_END_DATE
+                   and treatment_end_date >= %(report_end_date)s
                    AND follow_up_status in ('Alive', 'Restart medication')
-                   and TIMESTAMPDIFF(DAY, art_start_date, REPORT_END_DATE) >= 0)
+                   and TIMESTAMPDIFF(DAY, art_start_date, %(report_end_date)s) >= 0)
 
 
 select CASE client.Sex
@@ -90,7 +90,7 @@ select CASE client.Sex
            WHEN 'MALE' THEN 'M'
            end                                                                                        as Sex,
        Weight,
-       TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_END_DATE)                                            as Age,
+       TIMESTAMPDIFF(YEAR, date_of_birth, %(report_end_date)s)                                            as Age,
        fn_gregorian_to_ethiopian_calendar(follow_up_date, 'D/M/Y')                                    as FollowUpDate,
        follow_up_date                                                                                 as FollowUpDate_GC,
        fn_gregorian_to_ethiopian_calendar(next_visit_date, 'D/M/Y')                                   as Next_visit_Date,
@@ -127,7 +127,7 @@ select CASE client.Sex
        CASE
            When nutritional_status_of_adult is not null then
                Case
-                   when TIMESTAMPDIFF(YEAR, date_of_birth, REPORT_END_DATE) BETWEEN 15 AND 49 Then
+                   when TIMESTAMPDIFF(YEAR, date_of_birth, %(report_end_date)s) BETWEEN 15 AND 49 Then
                        Case
                            When 'FEMALE' Then
                                Case
@@ -147,7 +147,7 @@ select CASE client.Sex
        breast_feeding_status                                                                          as BreastFeeding,
        fn_gregorian_to_ethiopian_calendar(LMP_Date, 'D/M/Y')                                          as LMP_Date,
        LMP_Date                                                                                       as LMP_Date_GC,
-       PERIOD_DIFF(date_format(REPORT_END_DATE, '%Y%m'), date_format(tx_curr.art_start_date, '%Y%m')) as MonthsOnART,
+       PERIOD_DIFF(date_format(%(report_end_date)s, '%Y%m'), date_format(tx_curr.art_start_date, '%Y%m')) as MonthsOnART,
        FollowUp.DSD_Category,
        stages_of_disclosure                                                                           as ChildDisclosueStatus
 from FollowUp

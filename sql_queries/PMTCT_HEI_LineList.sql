@@ -11,7 +11,7 @@ WITH HEI_Enrollment AS (
         mothers_pmtct_interventions,
         ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY date_enrolled_in_care DESC, encounter_id DESC) as row_num
     FROM mamba_flat_encounter_hei_enrollment
-    WHERE date_enrolled_in_care <= REPORT_END_DATE
+    WHERE date_enrolled_in_care <= %(report_end_date)s
 ),
 HEI_FollowUp AS (
     SELECT
@@ -42,7 +42,7 @@ HEI_FollowUp AS (
         ROW_NUMBER() OVER (PARTITION BY f.client_id ORDER BY f.followup_date_followup DESC, f.encounter_id DESC) as row_num
     FROM mamba_flat_encounter_hei_followup f
     LEFT JOIN mamba_flat_encounter_hei_followup_1 f1 ON f.encounter_id = f1.encounter_id
-    WHERE f.followup_date_followup BETWEEN REPORT_START_DATE AND REPORT_END_DATE
+    WHERE f.followup_date_followup BETWEEN %(report_start_date)s AND %(report_end_date)s
 ),
 HEI_Lab AS (
     SELECT
@@ -56,7 +56,7 @@ HEI_Lab AS (
         l.reason_sample_rejected_or_test_not_done,
         ROW_NUMBER() OVER (PARTITION BY l.client_id ORDER BY l.dna_pcr_sample_collection_date DESC, l.encounter_id DESC) as row_num
     FROM mamba_flat_encounter_hei_hiv_test l
-    WHERE l.dna_pcr_sample_collection_date <= REPORT_END_DATE
+    WHERE l.dna_pcr_sample_collection_date <= %(report_end_date)s
 ),
 Immunization AS (
     SELECT
@@ -118,12 +118,12 @@ FinalOutcome AS (
         name_of_where_patient_was_referred_to,
         ROW_NUMBER() OVER (PARTITION BY client_id ORDER BY date_when_final_outcome_was_known DESC) as row_num
     FROM mamba_flat_encounter_hei_final_outcome
-    WHERE date_when_final_outcome_was_known <= REPORT_END_DATE
+    WHERE date_when_final_outcome_was_known <= %(report_end_date)s
 ),
 Future_Visit AS (
     SELECT client_id
     FROM mamba_flat_encounter_hei_followup
-    WHERE followup_date_followup > REPORT_END_DATE
+    WHERE followup_date_followup > %(report_end_date)s
     GROUP BY client_id
 )
 
@@ -131,7 +131,7 @@ SELECT
     client.patient_uuid AS PatientGUID,
     CASE client.sex WHEN 'FEMALE' THEN 'F' WHEN 'MALE' THEN 'M' END AS Sex,
     client.date_of_birth AS DOB,
-    TIMESTAMPDIFF(YEAR, client.date_of_birth, REPORT_END_DATE) AS AgeYear,
+    TIMESTAMPDIFF(YEAR, client.date_of_birth, %(report_end_date)s) AS AgeYear,
     TIMESTAMPDIFF(MONTH, client.date_of_birth, f.follow_up_date) AS AgeMonth,
     TIMESTAMPDIFF(WEEK, client.date_of_birth, f.follow_up_date) AS AgeInWeeks,
     enr.weight_text AS BirthWeight,
@@ -184,7 +184,7 @@ SELECT
     fn_gregorian_to_ethiopian_calendar(fo.date_when_final_outcome_was_known, 'D/M/Y') AS DateofFinalOutcomeET,
     imm.Immunizations AS IMMUNIZATION,
     CASE
-        WHEN f.next_visit_date < REPORT_END_DATE AND fv.client_id IS NULL THEN TIMESTAMPDIFF(DAY, f.next_visit_date, REPORT_END_DATE)
+        WHEN f.next_visit_date < %(report_end_date)s AND fv.client_id IS NULL THEN TIMESTAMPDIFF(DAY, f.next_visit_date, %(report_end_date)s)
         ELSE NULL
     END AS Missed_Days,
     fo.name_of_where_patient_was_referred_to AS ReferredTo,

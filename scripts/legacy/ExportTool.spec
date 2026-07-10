@@ -5,7 +5,7 @@ a = Analysis(
     ['export.py'],
     pathex=[],
     binaries=[],
-    datas=[('sql_queries', 'sql_queries'), ('export_config.json', '.'), ('moh.ico', '.'), ('moh.png', '.')],
+    datas=[('sql_queries', 'sql_queries'), ('export_config.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
